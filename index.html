@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meu Plano Fitness</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#22c55e">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--text:#e5e7eb;--accent:#22c55e;}
+body{margin:0;font-family:Arial;background:var(--bg);color:var(--text);}
+header,nav{background:#020617;text-align:center;padding:15px;}
+nav{display:flex;justify-content:space-around;}
+nav button{background:none;border:none;color:var(--text);font-size:15px;}
+section{display:none;padding:20px;}section.active{display:block;}
+.card{background:var(--card);padding:15px;border-radius:10px;margin-bottom:15px;}
+input,select,button{width:100%;padding:10px;margin-top:8px;border-radius:6px;border:none;}
+button{background:var(--accent);font-weight:bold;}
+</style>
+</head>
+<body>
+<header><h1>🏋️ Meu Plano Fitness</h1></header>
+<nav>
+<button onclick="show('treino')">Treino</button>
+<button onclick="show('peso')">Peso</button>
+<button onclick="show('meta')">Meta</button>
+<button onclick="show('ia')">IA</button>
+</nav>
+<section id="treino" class="active">
+<div class="card">
+<label><input type="checkbox" onchange="saveTreino('Supino')"> Supino</label><br>
+<label><input type="checkbox" onchange="saveTreino('Agachamento')"> Agachamento</label>
+</div>
+</section>
+<section id="peso">
+<div class="card">
+<input id="pesoInput" type="number" placeholder="Peso kg">
+<button onclick="savePeso()">Salvar</button>
+<canvas id="grafico"></canvas>
+</div>
+</section>
+<section id="meta">
+<div class="card">
+<select id="objetivo"><option value="emagrecer">Emagrecer</option><option value="ganhar">Ganhar</option></select>
+<input id="pesoAlvo" type="number" placeholder="Peso alvo">
+<button onclick="saveMeta()">Salvar</button>
+</div>
+</section>
+<section id="ia">
+<div class="card">
+<button onclick="analiseIA()">Analisar</button>
+<p id="resposta"></p>
+</div>
+</section>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-analytics-compat.js"></script>
+
+<script>
+firebase.initializeApp({
+apiKey:"AIzaSyBelnN5jfZ2DbH8MUdBW9fXSLJ0kJoctgw",
+authDomain:"meu-plano-fitness.firebaseapp.com",
+projectId:"meu-plano-fitness",
+storageBucket:"meu-plano-fitness.firebasestorage.app",
+messagingSenderId:"506909643422",
+appId:"1:506909643422:web:03956d9d9bd87ffde2218f",
+measurementId:"G-GVT7NW8183"
+});
+firebase.analytics();
+const db=firebase.firestore();
+
+function show(id){document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+function saveTreino(e){db.collection('treinos').add({e,data:new Date()});}
+function savePeso(){db.collection('peso').add({peso:Number(pesoInput.value),data:new Date()});}
+function saveMeta(){db.collection('meta').doc('user').set({objetivo:objetivo.value,pesoAlvo:Number(pesoAlvo.value)});}
+
+let chart;
+db.collection('peso').orderBy('data').onSnapshot(s=>{
+const l=[],d=[];
+s.forEach(doc=>{l.push(new Date(doc.data().data.seconds*1000).toLocaleDateString());d.push(doc.data().peso);});
+if(chart)chart.destroy();
+chart=new Chart(grafico,{type:'line',data:{labels:l,datasets:[{data:d,label:'Peso'}]}});
+});
+
+async function analiseIA(){
+const m=await db.collection('meta').doc('user').get();
+const p=await db.collection('peso').orderBy('data','desc').limit(3).get();
+if(!m.exists||p.size<2){resposta.innerText='Dados insuficientes';return;}
+const a=[];p.forEach(d=>a.push(d.data().peso));
+resposta.innerText=a[0]<a[1]?'🔥 Evoluindo':'⚠️ Ajustar dieta';
+}
+
+if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js');}
+</script>
+</body>
+</html>
